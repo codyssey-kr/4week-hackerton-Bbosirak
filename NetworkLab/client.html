@@ -311,7 +311,7 @@ window.addEventListener('keydown',event=>{
 },true);
 function syncChoice(){
  for(const k of ['easy','normal'])$(k).setAttribute('aria-pressed',String(k===difficulty));
- $('song-guide').textContent=difficulty==='normal'?'1초 예고 · 노래 4초 · 반대쪽 노 힘 5배':'2.5초 예고 · 노래 2초 · 반대쪽 노 힘 5배';
+ $('song-guide').textContent=difficulty==='normal'?'1초 예고 · 노래 4초 · 반대쪽 노 5배 + 급가속':'2.5초 예고 · 노래 2초 · 반대쪽 노 5배 + 급가속';
 }
 for(const k of ['easy','normal'])$(k).onclick=()=>{difficulty=k;syncChoice()};
 let splashBuffer,splashNode,splashKey='';
@@ -379,7 +379,7 @@ function renderSong(m,boat,split){
  $('song-controls').hidden=!choose||mySlot!==0;
  if(choose){
    $('song-title').textContent=mySlot===0?'세이렌 해협 · 난이도 선택':'방장이 난이도를 선택하고 있어요';
-   if(mySlot===0)syncChoice();else $('song-guide').textContent='세이렌 반대쪽 노 힘이 5배가 돼요.';
+   if(mySlot===0)syncChoice();else $('song-guide').textContent='노래가 들리면 반대쪽 노 한 번으로 급가속!';
    return;
  }
  difficulty=m.difficulty;
@@ -388,7 +388,7 @@ function renderSong(m,boat,split){
   const s=b.song,now=m.time>=s.start;
   return (split?(b.id?'파랑 ':'주황 '):'')+(s.side===0?'왼쪽 세이렌 · 오른쪽 노':'오른쪽 세이렌 · 왼쪽 노')+(now?' 5배':' 강화 예고')+' '+Math.max(0,(now?s.until:s.start)-m.time).toFixed(1)+'초';
  }).join('   /   ');
- $('song-guide').textContent='세이렌 쪽 5번 · 반대쪽 1번';
+ $('song-guide').textContent=active?'민트 화살표 쪽을 한 번 저으면 급가속!':'노란 물결이 보라색으로 바뀌면 한 번 저어요';
  if(active&&localStorage.getItem('row-music-muted')!=='1')sing(active.song.side,active.id+'-'+active.song.id,active.song.until-m.time);
 }
 document.addEventListener('click',e=>{
@@ -460,7 +460,7 @@ window.rowState=m=>{
  const waiting=m.mode==='pvp'&&m.winner===-1&&m.boats.some(b=>b.dead)&&m.boats.some(b=>!b.dead);
  if(waiting&&boat.dead&&!split)lesson='우리 팀 탈락 · 상대 팀 항해 중';
  if(m.paused)lesson=m.members<m.capacity?'일시 정지 · 빈자리로 친구를 초대하세요.':mySlot===0?'모두 돌아왔어요. 이어서 출항하세요.':'방장이 이어서 출항할 때까지 기다려 주세요.';
- if(boat.arriving&&!m.paused)lesson='결승 통과 · 도착 중';else if(m.running&&!touch)lesson+=' · 이동 '+Math.max(0,z).toFixed(1)+'m / 속도 '+Math.max(0,boat.speed*Math.cos(boat.heading*Math.PI/180)+boat.current+boat.bounceZ).toFixed(1)+'m/s';$('lesson').textContent=lesson;
+ if(boat.arriving&&!m.paused)lesson='결승 통과 · 도착 중';else if(m.running&&!touch)lesson+=' · 이동 '+Math.max(0,z).toFixed(1)+'m / 속도 '+Math.max(0,boat.speed*Math.cos(boat.heading*Math.PI/180)+boat.current+boat.bounceZ+(boat.surge||0)).toFixed(1)+'m/s';$('lesson').textContent=lesson;
  function displayQuiz(b,suffix=''){
   const question=m.course?.quizzes?.[b.quizIndex];$('quiz-panel'+suffix).hidden=b.dead||!question||b.z<question.activate||!m.running;
   if(!question||$('quiz-panel'+suffix).hidden)return;$('quiz-count'+suffix).textContent=(split?(suffix?'파랑 팀 · ':'주황 팀 · '):'HTML 복습 예제 · ')+(b.quizIndex+1)+'/'+m.course.quizzes.length;$('question'+suffix).textContent=question.question;

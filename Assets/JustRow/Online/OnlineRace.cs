@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace JustRow {
 public sealed class OnlineRace : MonoBehaviour {
-    [Serializable] public class BoatState { public SongCue song; public float leftPower,rightPower; public int id,left,right,obstacleHits,quizIndex,impacts; public bool gateOpen; public int[] seats; public float x,z,heading,speed,finishTime,impactX,impactZ,turn,current,rowPulse,bounceX,bounceZ; public bool dead,finished,arriving; }
+    [Serializable] public class BoatState { public SongCue song; public float surge,leftPower,rightPower; public int id,left,right,obstacleHits,quizIndex,impacts; public bool gateOpen; public int[] seats; public float x,z,heading,speed,finishTime,impactX,impactZ,turn,current,rowPulse,bounceX,bounceZ; public bool dead,finished,arriving; }
     [Serializable] public class ObstacleState { public int id; public float x,z,radius; }
     [Serializable] public class RiverPoint { public float x,z,width; }
     [Serializable] public class QuizState { public int id,answer; public float z; public string[] options; }
@@ -271,6 +271,8 @@ public sealed class OnlineRace : MonoBehaviour {
             notes[n].localPosition=new Vector3(1.55f,3.4f+.21f*Mathf.Sin(u*6),0);
             notes[n].gameObject.SetActive(t>=0);
         }
+        if(state!=null && notes.Count>0)
+            for(int i=0;i<boatCount;i++) songFields[i].Draw(state,boats[i],i,notes);
         nameFrame.wrecksDone=0;
         for(int i=0;i<boatCount;i++){
             bool dead=state!=null&&state.boats[i].dead;
@@ -405,7 +407,77 @@ public sealed class OnlineRace : MonoBehaviour {
         mermaids[n].normals=directions;
     }
     // Indexed poses from Evidence/mermaid-jump.py. No per-frame rig or animation controller.
+    readonly SongField[] songFields=new SongField[2];
+    // Shared world geometry, no physics or per-frame allocations.
+    sealed class SongField {
+        readonly Transform group;
+        readonly LineRenderer[] waves=new LineRenderer[3],arrows=new LineRenderer[3];
+        readonly Material warning,active,mint;
+        static LineRenderer Ribbon(Transform parent,int count,bool loop){
+            var line=new GameObject(loop?"Song ripple":"Surge arrow").AddComponent<LineRenderer>();
+            line.transform.SetParent(parent,false);
+            line.useWorldSpace=false;
+            line.alignment=LineAlignment.TransformZ;
+            line.transform.localRotation=Quaternion.Euler(90,0,0);
+            line.positionCount=count;
+            line.loop=loop;
+            line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows=false;
+            line.numCornerVertices=2;
+            return line;
+        }
+        public SongField(Transform parent,Material gold,Material violet,Material green){
+            warning=gold;active=violet;mint=green;
+            group=new GameObject("Siren influence").transform;
+            group.SetParent(parent,false);
+            for(int i=0;i<3;i++){
+                var wave=waves[i]=Ribbon(group,48,true);
+                for(int k=0;k<48;k++){
+                    float angle=k*Mathf.PI/24;
+                    wave.SetPosition(k,new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0));
+                }
+                var arrow=arrows[i]=Ribbon(group,3,false);
+                arrow.SetPosition(0,new Vector3(-.54f,0,0));
+                arrow.SetPosition(1,new Vector3(0,.52f,0));
+                arrow.SetPosition(2,new Vector3(.54f,0,0));
+            }
+            group.gameObject.SetActive(false);
+        }
+        public void Draw(Packet packet,Transform hull,int index,List<Transform> singers){
+            var boat=packet.boats[index];var song=boat.song;
+            bool on=song!=null && song.id>=0 && song.id<singers.Count && song.until>packet.time
+                    && !boat.dead && !boat.finished && !boat.arriving;
+            if(group.gameObject.activeSelf!=on)group.gameObject.SetActive(on);
+            if(!on)return;
+            var source=singers[song.id].parent.position;
+            float t=packet.time-song.start;
+            bool live=t>=0;
+            float flash=Mathf.Clamp01(boat.surge/20f);
+            var center=hull.position;
+            float side=Mathf.Sign(source.x);
+            for(int i=0;i<3;i++){
+                float phase=Mathf.Repeat(t*(live?1.1f:.55f)+i/3f,1);
+                var wave=waves[i];
+                wave.sharedMaterial=live?active:warning;
+                wave.widthMultiplier=(live?.19f:.12f)*Mathf.Sin(phase*Mathf.PI);
+                // One ring travels out from the rock. The others mark the afflicted hull.
+                wave.transform.position=(i==0?source:center)+Vector3.up*(-.065f+i*.006f);
+                float radius=i==0?1+phase*9:1.55f+phase*3.6f;
+                wave.transform.localScale=new Vector3(radius,radius,1);
+                var arrow=arrows[i];
+                arrow.sharedMaterial=live?mint:warning;
+                arrow.widthMultiplier=.13f+.08f*flash;
+                arrow.transform.position=new Vector3(center.x-side*2.25f,-.025f,
+                    center.z+1.85f+i*.83f+.28f*Mathf.Sin(t*7-i)+flash*1.2f);
+            }
+        }
+    }
+    Material Flat(Color color){
+        var m=new Material(Shader.Find("Unlit/Color"));m.color=color;materials.Add(m);return m;
+    }
     void Sirens(SongPoint[] songs){
+        var gold=Flat(new Color(1,.8f,.16f));var violet=Flat(new Color(.89f,.36f,1));var mint=Flat(new Color(.38f,1,.77f));
+        for(int i=0;i<boatCount;i++)songFields[i]=new SongField(courseRoot,gold,violet,mint);
         var bytes=Resources.Load<TextAsset>("Siren/Mermaid").bytes;
         int[] triangles;Vector2[] uv;
         using(var data=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes))){

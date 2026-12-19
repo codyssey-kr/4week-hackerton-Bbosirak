@@ -12,7 +12,7 @@ export function makeRace(mode='pvp',capacity=4,chapter='legacy') {
   return { mode, capacity, chapter, course:makeCourse(chapter), tick: 0, elapsed: 0, paused: false, running: false, auto: false, winner: -1, collisions: 0, contact: false,
     boats: (mode==='coop'?[0]:[0, 1]).map(id => ({ id, x: mode==='coop'?0:id ? 1.65 : -1.65, z: 0, heading: 0, speed: 0, turn: 0,
       left: 0, right: 0, seats:[0,0,0,0], ready: [0, 0,0,0], obstacleHits:0, obstacleReady:0, dead: false, finished: false, finishTime: 0,
-      quizIndex:0,gateOpen:false,attempts:[],checkpoint:0,quizSince:-1,recoveryUntil:0,gateReady:0,current:0,rowPulse:0,impacts:0,impactX:0,impactZ:0,bounceX:0,bounceZ:0,arriving:false,deathReason:'',hint:'' })) };
+      quizIndex:0,gateOpen:false,attempts:[],checkpoint:0,quizSince:-1,recoveryUntil:0,gateReady:0,current:0,surge:0,rowPulse:0,impacts:0,impactX:0,impactZ:0,bounceX:0,bounceZ:0,arriving:false,deathReason:'',hint:'' })) };
 }
 export function pauseRace(r){
   if(r.running&&r.winner===-1){r.running=false;r.paused=true;}
@@ -38,13 +38,16 @@ export function startRace(r,auto,difficulty=r.difficulty){
 }
 export function resumeRace(r){
   if(!r.course?.quizzes||r.winner!==-1||r.paused||!r.boats.every(b=>b.dead))return false;
-  for(const b of r.boats)if(b.dead){b.dead=false;b.deathReason='';b.gateOpen=false;b.song=null;b.leftPower=b.rightPower=1;b.songIndex=r.course.songs?.filter(o=>o.z<b.checkpoint).length||0;b.quizSince=-1;b.x=r.mode==='coop'?0:b.id?1.65:-1.65;b.z=b.checkpoint;b.heading=b.speed=b.turn=b.bounceX=b.bounceZ=b.rowPulse=0;b.hint='체크포인트에서 다시 출발합니다.';}
+  for(const b of r.boats)if(b.dead){b.dead=false;b.deathReason='';b.gateOpen=false;b.song=null;b.leftPower=b.rightPower=1;b.songIndex=r.course.songs?.filter(o=>o.z<b.checkpoint).length||0;b.quizSince=-1;b.x=r.mode==='coop'?0:b.id?1.65:-1.65;b.z=b.checkpoint;b.heading=b.speed=b.turn=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;b.hint='체크포인트에서 다시 출발합니다.';}
   r.running=true;return true;
 }
 export function stroke(race, boatId, side, seat=side) {
   const b = race.boats[boatId];
   const key=race.mode==='coop'?seat:side,power=(race.mode==='coop'?2/race.capacity:1)*(side===0?b?.leftPower||1:b?.rightPower||1);
   if (!b || !race.running || b.dead || b.finished || b.arriving || race.elapsed < b.ready[key]) return false;
+  // A powered stroke catches a short forward wave. Refresh instead of stacking
+  // so two crew members on the same side cannot double the peak speed.
+  if((side===0?b.leftPower:b.rightPower)>1)b.surge=24;
   b.ready[key] = race.elapsed + .22;
   b.speed = Math.min(7, b.speed + 1.15*power*.65);
   b.rowPulse=Math.min(3,b.rowPulse+1.15*power*.35);
@@ -70,7 +73,7 @@ function gateContact(b,halfLength,box){
 }
 function rebound(r,b,nx,nz,kind){
  const ready=kind==='gate'?b.gateReady:b.obstacleReady;
- b.speed=0;b.rowPulse=0;b.turn*=.5;
+ b.speed=0;b.surge=b.rowPulse=0;b.turn*=.5;
  if(r.elapsed>=ready){
   const strength=kind==='gate'?2.8:2.4;
   b.impacts++;b.impactX=nx;b.impactZ=nz;
@@ -104,7 +107,7 @@ export function step(r, dt=DT) {
   for (const b of r.boats) {
     if (b.dead || b.finished) {b.current=0;continue;}
     const finish=r.course?.finish||FINISH;
-    if(b.arriving){b.z=Math.min(finish+.1,b.z+.2*dt);b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.rowPulse=0;continue;}
+    if(b.arriving){b.z=Math.min(finish+.1,b.z+.2*dt);b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;continue;}
     if(r.course?.songs)siren(r,b);
     if (r.auto) {
       // Deliberately converge first: proves two server-controlled hulls interact.
@@ -135,7 +138,10 @@ export function step(r, dt=DT) {
     if(r.elapsed<b.recoveryUntil)b.current=Math.min(b.current,.12);
     b.bounceX*=Math.exp(-2.8*dt);b.bounceZ*=Math.exp(-2.8*dt);
     const oldZ=b.z;
-    b.x+=(Math.sin(a)*b.speed+b.bounceX)*dt;b.z+=(Math.cos(a)*b.speed+b.current+b.bounceZ)*dt;
+    const nextSurge=b.surge*Math.exp(-5*dt);
+    const extraTravel=(b.surge-nextSurge)/5;
+    b.surge=nextSurge;
+    b.x+=(Math.sin(a)*b.speed+b.bounceX)*dt;b.z+=(Math.cos(a)*b.speed+b.current+b.bounceZ)*dt+extraTravel;
     // Circle against the oriented hull: the same server result reaches every player.
     const halfLength=r.mode==='coop'&&r.capacity===4?3.55:2.57,cos=Math.cos(a),sin=Math.sin(a);
     if(r.course?.breaks)for(const z of r.course.breaks)if(b.z>=z&&b.checkpoint<z)b.checkpoint=z;
@@ -147,7 +153,7 @@ export function step(r, dt=DT) {
       // Keep the requested lethal wrong answer. Pillars bounce instead.
       if(wrong){
         b.attempts.push({quiz:quiz.id,choice:1-quiz.answer,correct:false,time:r.elapsed});
-        b.dead=true;b.deathReason='wrongGate';b.hint='오답 문에 닿았습니다.';b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.rowPulse=0;
+        b.dead=true;b.deathReason='wrongGate';b.hint='오답 문에 닿았습니다.';b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;
       }else{
         for(const x of [-8.4,0,8.4]){
           const hit=gateContact(b,halfLength,{x,z:quiz.z,hx:x===0?1.3:.7,hz:.5});
@@ -183,7 +189,7 @@ export function step(r, dt=DT) {
       const cx=b.x+Math.cos(a)*x*1.15+Math.sin(a)*z*halfLength;
       const cz=b.z-Math.sin(a)*x*1.15+Math.cos(a)*z*halfLength;
       const river=r.course?riverAt(r.course,cz):{x:0,width:bank(cz)};
-      if(Math.abs(cx-river.x)>=river.width || b.z < -8) {b.dead=true;b.deathReason='bank';b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.rowPulse=0;}
+      if(Math.abs(cx-river.x)>=river.width || b.z < -8) {b.dead=true;b.deathReason='bank';b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;}
     }
   }
   if(r.boats.length===2){
@@ -193,18 +199,18 @@ export function step(r, dt=DT) {
   if(touching) {
     const nx=d>1e-5?dx/d:1,nz=d>1e-5?dz/d:0,push=(radius-d)/2+.001;
     a.x-=nx*push;a.z-=nz*push;b.x+=nx*push;b.z+=nz*push;
-    if(!r.contact) {r.collisions++;a.impacts++;b.impacts++;a.impactX=-nx;a.impactZ=-nz;b.impactX=nx;b.impactZ=nz;a.speed*=.55;b.speed*=.55;a.bounceX-=nx*.8;a.bounceZ-=nz*.8;b.bounceX+=nx*.8;b.bounceZ+=nz*.8;}
+    if(!r.contact) {r.collisions++;a.impacts++;b.impacts++;a.impactX=-nx;a.impactZ=-nz;b.impactX=nx;b.impactZ=nz;a.surge=b.surge=0;a.speed*=.55;b.speed*=.55;a.bounceX-=nx*.8;a.bounceZ-=nz*.8;b.bounceX+=nx*.8;b.bounceZ+=nz*.8;}
     r.contact=true;
   }
   if(d>radius+.2||a.dead||b.dead||a.finished||b.finished)r.contact=false;
   }
   const finish=r.course?.finish||FINISH;
   for(const b of r.boats)if(!b.dead&&!b.finished&&!b.arriving&&(!r.course?.quizzes||b.quizIndex===r.course.quizzes.length)&&b.z>=finish){
-    b.arriving=true;b.z=finish;b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.rowPulse=0;b.finishTime=r.elapsed;
+    b.arriving=true;b.z=finish;b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;b.finishTime=r.elapsed;
   }
   const finishers=r.boats.filter(b=>b.arriving&&!b.finished&&b.z>=finish+.1-1e-8);
   if(finishers.length&&r.winner===-1)r.winner=finishers.length===2?-2:finishers[0].id;
-  for(const b of finishers){b.finished=true;b.arriving=false;b.z=finish+.1;b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.rowPulse=0;}
+  for(const b of finishers){b.finished=true;b.arriving=false;b.z=finish+.1;b.speed=b.turn=b.current=b.bounceX=b.bounceZ=b.surge=b.rowPulse=0;}
   if(r.boats.every(b=>b.dead||b.finished))r.running=false;
 }
 export function snapshot(r, members, capacity) {

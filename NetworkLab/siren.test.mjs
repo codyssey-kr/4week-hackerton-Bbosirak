@@ -71,3 +71,33 @@ for(const [mode,players] of [['coop',2],['coop',4],['pvp',4]]){
   }
  });
 }
+for(const [mode,n] of [['coop',2],['coop',4],['pvp',4]]){
+ test('siren wave launches one hull only, decays and never stacks '+mode+n,()=>{
+  for(const id of [0,1,2]){
+   const r=startRace(makeRace(mode,n,'chapter1'),false,'normal'), b=r.boats[0];
+   b.songIndex=id;b.z=r.course.songs[id].z;b.quizIndex=id*2;
+   step(r);
+   const side=1-b.song.side;
+   assert.ok(stroke(r,0,side,side));assert.equal(b.surge,0);
+   r.elapsed=b.song.start;step(r);
+   assert.ok(stroke(r,0,1-side,1-side));assert.equal(b.surge,0);
+   assert.ok(stroke(r,0,side,side));assert.equal(b.surge,24);
+   assert.equal(stroke(r,0,side,side),false);
+   if(mode==='coop'&&n===4)assert.ok(stroke(r,0,side,side+2));
+   assert.equal(snapshot(r,n,n).boats[0].surge,24);
+   if(mode==='pvp')assert.equal(r.boats[1].surge,0);
+   const control=structuredClone(r);control.boats[0].surge=0;
+   for(let i=0;i<9;i++){step(r);step(control);}
+   assert.ok(Math.abs(b.z-control.boats[0].z-4.8*(1-Math.exp(-1.5)))<1e-6);
+   assert.ok(b.surge<5.4);
+   b.x=11;step(r);assert.ok(b.dead);assert.equal(b.surge,0);
+   resumeRace(r);assert.equal(b.surge,0);
+  }
+ });
+}
+test('surge ends on contact with a quiz pillar',()=>{
+ const r=startRace(makeRace('coop',2,'chapter1'),false),b=r.boats[0];
+ b.z=72;b.surge=24;
+ for(let i=0;i<5&&!b.impacts;i++)step(r);
+ assert.ok(b.impacts);assert.equal(b.surge,0);assert.equal(b.quizIndex,0);
+});

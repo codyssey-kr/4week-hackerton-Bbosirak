@@ -8,7 +8,8 @@ public sealed class RowPrediction {
     readonly List<Input> pending=new List<Input>(4);
     // x, heading in degrees, z
     Vector3 pose,error;
-    float speed,turn,pulse,current,bx,bz,power,direction,turnLimit,lastSync,lastFrame,nextInput;
+    bool boosted;
+    float surge,speed,turn,pulse,current,bx,bz,power,direction,turnLimit,lastSync,lastFrame,nextInput;
     int acknowledged,impacts;
     public bool Active { get; private set; }
     public void Clear(){
@@ -24,6 +25,7 @@ public sealed class RowPrediction {
         return true;
     }
     void Impulse(){
+        if(boosted)surge=24f;
         speed=Mathf.Min(7,speed+1.15f*power*.65f);
         pulse=Mathf.Min(3,pulse+1.15f*power*.35f);
         turn=Mathf.Clamp(turn+direction*32*power,-turnLimit,turnLimit);
@@ -33,9 +35,10 @@ public sealed class RowPrediction {
         pose=new Vector3(b.x,b.heading,b.z);
         bool hit=Active&&impacts!=b.impacts;
         impacts=b.impacts;
-        speed=b.speed;turn=b.turn;pulse=b.rowPulse;current=b.current;bx=b.bounceX;bz=b.bounceZ;
+        surge=b.surge;speed=b.speed;turn=b.turn;pulse=b.rowPulse;current=b.current;bx=b.bounceX;bz=b.bounceZ;
         turnLimit=b.leftPower>1||b.rightPower>1?160f:85f;
         float factor=side==0?b.leftPower:b.rightPower;
+        boosted=factor>1;
         power=(fourCoop?.5f:1)*(factor>0?factor:1);direction=side==0?1:-1;
         // WebSocket messages are ordered. The first state after an ack already
         // includes the server's accepted or rejected decision for that input.
@@ -60,7 +63,9 @@ public sealed class RowPrediction {
             float a=pose.y*Mathf.Deg2Rad;
             bx*=Mathf.Exp(-2.8f*h);bz*=Mathf.Exp(-2.8f*h);
             pose.x+=(Mathf.Sin(a)*speed+bx)*h;
-            pose.z+=(Mathf.Cos(a)*speed+current+bz)*h;
+            float nextSurge=surge*Mathf.Exp(-5*h);
+            pose.z+=(Mathf.Cos(a)*speed+current+bz)*h+(surge-nextSurge)/5;
+            surge=nextSurge;
             error*=Mathf.Exp(-12*h);
         }
         return pose+error;
