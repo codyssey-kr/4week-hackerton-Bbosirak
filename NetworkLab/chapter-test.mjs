@@ -23,7 +23,7 @@ try{
  for(const chapter of ['tutorial','chapter1']){
   clients.forEach(c=>c.states.clear());send(0,{type:'start',auto:true});
   await wait(()=>clients.every(c=>c.state.chapter===chapter&&c.state.running));
-  await wait(()=>clients.every(c=>c.state.boats[0].finished),130000);
+  await wait(()=>clients.every(c=>c.state.boats[0].finished),chapter==='chapter1'?420000:130000);
   assert.ok(clients.every(c=>!c.state.boats[0].dead&&c.state.winner===0));
   let matched=0;for(const [key,state]of clients[0].states)if(clients[1].states.has(key)){assert.deepEqual(clients[1].states.get(key),state);matched++;}
   assert.ok(matched>100);report.chapters.push({chapter,matched,finish:clients[0].state.time,obstacles:clients[0].state.obstacles.length});
@@ -31,7 +31,7 @@ try{
    send(1,{type:'next'});await new Promise(r=>setTimeout(r,200));assert.equal(clients[0].state.chapter,'tutorial');
    send(0,{type:'next'});await wait(()=>clients.every(c=>c.state.chapter==='chapter1'));
    assert.ok(clients.every(c=>!c.state.running&&c.state.time===0&&c.state.boats[0].z===0));
-   assert.equal(clients[0].state.course.finish,400);
+   assert.equal(clients[0].state.course.finish,2000);
   }
  }
  console.log(JSON.stringify(report));

@@ -100,7 +100,8 @@ public sealed class OnlineRace : MonoBehaviour {
         sun.transform.rotation=Quaternion.Euler(49,66,0);
         ink=Lit(new Color(.15f,.10f,.26f));
         var water=Lit(new Color(.18f,.59f,.65f));var white=Lit(new Color(.94f,.91f,.78f));
-        Prop("Water","Water",new Vector3(0,-.14f,270),new Vector3(140,.04f,680),null,water).GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        riverSurface=Prop("Water","Water",Vector3.zero,Vector3.one,null,water);
+        riverSurface.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         for(int i=0;i<boatCount;i++){
             boats[i]=new GameObject(i==0?"Orange boat":"Blue boat").transform;
             var team=Lit(coop?new Color(.12f,.75f,.52f):i==0?new Color(.96f,.46f,.16f):new Color(.2f,.48f,.95f));
@@ -178,10 +179,14 @@ public sealed class OnlineRace : MonoBehaviour {
     void Update(){
         if(state!=null&&state.course!=null){
             // Visual foam travels toward the camera independently of boat/current physics.
-            float length=state.course.finish+48,flowSpeed=state.running?16f:4f;
+            const float length=150f;
+            float flowSpeed=state.running?16f:4f;
+            var pts=state.course.points;
+            float spacing=pts[1].z-pts[0].z;
             for(int k=0;k<flowMarks.Count;k++){var mark=flowMarks[k];var pos=mark.localPosition;
-                pos.z=-24+Mathf.Repeat(pos.z+24-Time.deltaTime*flowSpeed,length);
-                var pts=state.course.points;int index=Mathf.Clamp(Mathf.FloorToInt((pos.z-pts[0].z)/4),0,pts.Length-2);
+                float near=boats[secondView?k%2:ownBoat].position.z-18;
+                pos.z=near+Mathf.Repeat(pos.z-near-Time.deltaTime*flowSpeed,length);
+                int index=Mathf.Clamp(Mathf.FloorToInt((pos.z-pts[0].z)/spacing),0,pts.Length-2);
                 var a=pts[index];var b=pts[index+1];float t=Mathf.Clamp01((pos.z-a.z)/(b.z-a.z));
                 pos.x=Mathf.Lerp(a.x,b.x,t)+((k%7)-3)/3f*(Mathf.Lerp(a.width,b.width,t)-1.3f);mark.localPosition=pos;
             }
@@ -360,6 +365,7 @@ public sealed class OnlineRace : MonoBehaviour {
         else{if(GUI.Button(new Rect(20,h-55,150,40),"LEFT [A]"))Stroke(0);if(GUI.Button(new Rect(180,h-55,150,40),"TOGETHER [Space]"))Stroke(2);if(GUI.Button(new Rect(340,h-55,150,40),"RIGHT [D]"))Stroke(1);}
     }
     Material Lit(Color c){var m=new Material(Shader.Find("Legacy Shaders/Diffuse"));m.color=c;materials.Add(m);return m;}
+    Transform riverSurface;
     Material ink,cenji;
     readonly System.Collections.Generic.Dictionary<string,Mesh> imported=new System.Collections.Generic.Dictionary<string,Mesh>();
     Transform Prop(string id,string label,Vector3 pos,Vector3 size,Transform parent,Material tint=null){
@@ -537,6 +543,8 @@ public sealed class OnlineRace : MonoBehaviour {
         courseRoot=new GameObject("Course "+packet.chapter).transform;
         var white=Lit(new Color(.94f,.91f,.78f));
         float finish=packet.course!=null?packet.course.finish:110,finishX=0,finishWidth=6.5f;
+        riverSurface.position=new Vector3(0,-.14f,finish*.5f);
+        riverSurface.localScale=new Vector3(140,.04f,finish+220);
         if(packet.course==null){
             var scenery=new GameObject("Island scenery");scenery.transform.SetParent(courseRoot,false);scenery.AddComponent<RowingScenery>().Build();
         }else{
@@ -572,7 +580,7 @@ public sealed class OnlineRace : MonoBehaviour {
                 for(int i=0;i<pts.Length;i++){
                     var p=pts[i];
                     float Bank(float extra)=>p.x+side*(p.width+extra);
-                    if(i%2==0)Plant(tutorial?random.Next(2):random.Next(4),Bank(5+Jitter()*3),p.z,3.7f+Jitter()*3,360*Jitter());
+                    if(i%2==0||packet.chapter=="chapter1")Plant(tutorial?random.Next(2):random.Next(4),Bank(5+Jitter()*3),p.z,3.7f+Jitter()*3,360*Jitter());
                     if(!tutorial)Plant(random.Next(4),Bank(10+Jitter()*6),p.z,5+Jitter()*5,360*Jitter());
                     Plant(4+random.Next(2),Bank(2.95f+Jitter()),p.z,.55f+Jitter()*.7f,360*Jitter());
                     Plant(6,Bank(2.35f+Jitter()),p.z+1.6f,.3f+Jitter()*.38f,360*Jitter());
@@ -608,8 +616,8 @@ public sealed class OnlineRace : MonoBehaviour {
             }
 
         }
-        int count=Mathf.Max(84,Mathf.RoundToInt((finish+48)/3));
-        if(packet.course!=null)for(int i=0;i<count;i++)flowMarks.Add(Shape("Current streak",new Vector3(0,-.095f,-24+i*(finish+48)/count),new Vector3(.07f+(i%3)*.025f,.02f,1.1f+(i%4)*.35f),white,courseRoot));
+        int count=secondView?100:50;
+        if(packet.course!=null)for(int i=0;i<count;i++)flowMarks.Add(Shape("Current streak",new Vector3(0,-.095f,-18+(secondView?i/2:i)*3f),new Vector3(.07f+(i%3)*.025f,.02f,1.1f+(i%4)*.35f),white,courseRoot));
     }
     void BankWall(RiverPoint[] pts,int side,Material warning){
         // The water-facing edge is exactly the piecewise-linear server boundary.

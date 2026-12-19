@@ -16,15 +16,25 @@ const QUESTIONS=[
 function sirenCourse(){
  const d=maps.get('demo');
  const copy=type=>d.obstacles.find(o=>o.type===type);
- const r=obstacleCourse({mapId:'chapter1',finish:400,halfWidth:9,obstacles:[
-   {...copy('ZigzagRocks'),type:'ZigzagRocks',id:'reefs',x:0,z:98,count:2,offset:4,radius:1,spacing:11,rightFirst:false},
-   {...copy('NarrowPass'),type:'NarrowPass',id:'channel',x:0,z:248,width:8,length:12}
- ]});
- r.songs=[{side:0,z:14},{side:1,z:158},{side:0,z:302}];
- r.quizzes=QUESTIONS.map(([question,options,answer,explanation],id)=>{
-    const z=76+id*72;
+ // Five 400 m reaches. Leave clear water for steering into every quiz.
+ const reach=400, obstacles=[],songs=[];
+ const quizzes=QUESTIONS.map(([question,options,answer,explanation],id)=>{
+    const start=id*reach, sign=id%2?-1:1;
+    const add=(type,at,settings)=>obstacles.push({...copy(type),type,id:type+'-'+id,z:start+at,...settings});
+    for(const at of [14,144,250])songs.push({side:songs.length%2,z:start+at});
+    add('ZigzagRocks',80,{x:0,count:id<2?2:3,offset:4,radius:1,spacing:16,rightFirst:sign<0});
+    const logFirst=id%2===0;
+    add('RotatingLog',logFirst?202:304,{x:sign*2.3,logLength:6,degreesPerSec:30+id*6,clockwise:sign>0});
+    add('NarrowPass',logFirst?304:202,{x:0,width:9-id*.5,length:12+id*2});
+    const z=start+364;
     return {id,z,activate:z-36,question,options,answer,explanation};
  });
+ const r=obstacleCourse({mapId:'chapter1',finish:quizzes.length*reach,halfWidth:9,obstacles});
+ // The banks are straight. Keep the same packet size as the short course.
+ r.points=r.points.filter((_,i)=>i%4===0);
+ r.features.sort((a,b)=>a.z-b.z);
+ r.songs=songs;
+ r.quizzes=quizzes;
  return r;
 }
 function combined(){
@@ -76,6 +86,6 @@ function segment(chapter){
   return course;
 }
 export function riverAt(course,z){
-  const pts=course.points,i=Math.max(0,Math.min(pts.length-2,Math.floor((z-pts[0].z)/4))),a=pts[i],b=pts[i+1],t=Math.max(0,Math.min(1,(z-a.z)/(b.z-a.z)));
+  const pts=course.points,i=Math.max(0,Math.min(pts.length-2,Math.floor((z-pts[0].z)/(pts[1].z-pts[0].z)))),a=pts[i],b=pts[i+1],t=Math.max(0,Math.min(1,(z-a.z)/(b.z-a.z)));
   return {x:a.x+(b.x-a.x)*t,width:a.width+(b.width-a.width)*t};
 }

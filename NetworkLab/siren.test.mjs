@@ -16,18 +16,23 @@ test('merged course has continuous 4m samples and two intermediate checkpoints',
   b.x=14;step(r);assert.ok(b.dead);assert.ok(resumeRace(r));assert.equal(b.z,z);assert.equal(b.x,0);
  }
 });
-test('siren route has two obstacle types, five questions and no early finish',()=>{
+test('siren route has three obstacle types, five questions and no early finish',()=>{
  const r=startRace(makeRace('coop',2,'chapter1'),false),c=r.course;
- assert.equal(c.obstacles.length,2);assert.deepEqual(c.features.map(o=>o.type),['NarrowPass']);
+ assert.equal(c.finish,2000);assert.equal(c.obstacles.length,13);
+ assert.equal(c.features.filter(o=>o.type==='RotatingLog').length,5);
+ assert.equal(c.features.filter(o=>o.type==='NarrowPass').length,5);
+ assert.equal(new Set(c.features.map(o=>o.id)).size,10);
+ assert.deepEqual(c.quizzes.map(q=>q.z),[364,764,1164,1564,1964]);
+ assert.equal(c.songs.length,15);assert.ok(c.songs.every((o,i)=>o.side===i%2));
  assert.equal(c.quizzes.length,5);assert.ok(c.quizzes.every(q=>q.explanation&&q.options[q.answer]));
  assert.ok(snapshot(r,2,2).course.quizzes.every(q=>q.answer===undefined));
- const b=r.boats[0];b.quizIndex=3;b.z=400;step(r);assert.equal(b.arriving,false);
+ const b=r.boats[0];b.quizIndex=3;b.z=c.finish;step(r);assert.equal(b.arriving,false);
 });
 for(const [level,lead,length,factor] of [['easy',2.5,2,5],['normal',1,4,5]]){
  test(level+' warning, side-specific thrust, pause and recovery',()=>{
   const r=startRace(makeRace('coop',2,'chapter1'),false,level),b=r.boats[0];
-  for(const [i,z] of [14,158,302].entries()){
-   b.z=z;b.heading=b.turn=b.speed=b.rowPulse=0;
+  for(const [i,z] of r.course.songs.map(o=>o.z).entries()){
+   b.quizIndex=Math.floor(i/3);b.z=z;b.heading=b.turn=b.speed=b.rowPulse=0;
    step(r);assert.equal(b.song.side,i%2);assert.equal(b.leftPower,1);assert.equal(b.rightPower,1);
    assert.ok(Math.abs(b.song.start-r.elapsed-lead)<1e-6);
    assert.ok(Math.abs(b.song.until-b.song.start-length)<1e-6);
@@ -45,9 +50,9 @@ for(const [level,lead,length,factor] of [['easy',2.5,2,5],['normal',1,4,5]]){
  });
  for(const [mode,n] of [['coop',2],['coop',4],['pvp',4]])test(level+' five quiz finish '+mode+n,()=>{
    const r=startRace(makeRace(mode,n,'chapter1'),true,level);
-   for(let k=0;k<3600&&r.running;k++)step(r);
+   for(let k=0;k<12000&&r.running;k++)step(r);
    for(const b of r.boats){
-    assert.ok(b.finished);assert.equal(b.quizIndex,5);assert.equal(b.songIndex,3);
+    assert.ok(b.finished);assert.equal(b.quizIndex,5);assert.equal(b.songIndex,15);
     assert.deepEqual(b.attempts.map(a=>a.choice),[0,1,0,1,1]);
    }
  });
@@ -75,7 +80,7 @@ for(const [mode,n] of [['coop',2],['coop',4],['pvp',4]]){
  test('siren wave launches one hull only, decays and never stacks '+mode+n,()=>{
   for(const id of [0,1,2]){
    const r=startRace(makeRace(mode,n,'chapter1'),false,'normal'), b=r.boats[0];
-   b.songIndex=id;b.z=r.course.songs[id].z;b.quizIndex=id*2;
+   b.songIndex=id;b.z=r.course.songs[id].z;b.quizIndex=Math.floor(id/3);
    step(r);
    const side=1-b.song.side;
    assert.ok(stroke(r,0,side,side));assert.equal(b.surge,0);
@@ -97,7 +102,21 @@ for(const [mode,n] of [['coop',2],['coop',4],['pvp',4]]){
 }
 test('surge ends on contact with a quiz pillar',()=>{
  const r=startRace(makeRace('coop',2,'chapter1'),false),b=r.boats[0];
- b.z=72;b.surge=24;
+ b.z=r.course.quizzes[0].z-4;b.surge=24;
  for(let i=0;i<5&&!b.impacts;i++)step(r);
  assert.ok(b.impacts);assert.equal(b.surge,0);assert.equal(b.quizIndex,0);
+});
+
+test('last reach restores the fourth checkpoint and the final three songs',()=>{
+ const r=startRace(makeRace('coop',2,'chapter1'),true),b=r.boats[0];
+ for(let i=0;i<10000&&r.running&&b.quizIndex<4;i++)step(r);
+ assert.equal(b.checkpoint,1572);
+ r.auto=false;b.x=12;step(r);assert.ok(b.dead);
+ assert.ok(resumeRace(r));
+ assert.equal(b.z,1572);assert.equal(b.songIndex,12);assert.equal(b.quizIndex,4);
+ assert.equal(r.course.songs[b.songIndex].z,1614);
+ r.auto=true;
+ for(let i=0;i<3000&&r.running;i++)step(r);
+ assert.ok(b.finished);assert.equal(b.z,2000.1);
+ assert.equal(b.quizIndex,5);assert.equal(b.songIndex,15);
 });

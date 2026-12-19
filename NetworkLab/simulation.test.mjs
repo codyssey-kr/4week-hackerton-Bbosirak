@@ -11,12 +11,12 @@ test('two co-op rowers each own one oar with full balanced propulsion',()=>{
 test('tutorial and chapter 1 are distinct navigable courses with shared bank geometry',()=>{
   for(const chapter of ['tutorial','chapter1']){
     for(const mode of ['coop','pvp']){
-      const r=makeRace(mode,2,chapter);r.running=r.auto=true;for(let i=0;i<3600;i++)step(r);
+      const r=makeRace(mode,2,chapter);r.running=r.auto=true;for(let i=0;i<12000;i++)step(r);
       assert.ok(r.boats.every(b=>b.finished&&!b.dead),chapter+' '+mode);if(chapter==='tutorial'){assert.ok(r.course.points.some(p=>p.x>2));assert.ok(r.course.points.some(p=>p.x< -2));}else assert.ok(r.course.points.every(p=>p.width===9));
     }
     const r=makeRace('coop',2,chapter);r.running=true;const river=riverAt(r.course,40);r.boats[0].z=40;r.boats[0].x=river.x+river.width;step(r);assert.equal(r.boats[0].dead,true);
   }
-  assert.equal(makeRace('coop',2,'tutorial').course.finish,508);assert.equal(makeRace('coop',2,'chapter1').course.finish,400);
+  assert.equal(makeRace('coop',2,'tutorial').course.finish,508);assert.equal(makeRace('coop',2,'chapter1').course.finish,2000);
 });
 test('two boats collide, separate, and finish the chapter consistently',()=>{
   const a=makeRace(),b=makeRace();for(const r of[a,b]){r.running=true;r.auto=true;for(let i=0;i<1200;i++)step(r);}

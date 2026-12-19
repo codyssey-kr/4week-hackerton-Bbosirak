@@ -16,7 +16,7 @@ try{
  await wait(()=>clients.every(c=>c.state?.boats[0].z>1));
  assert.ok(clients.every(c=>c.state.boats[0].left===0&&c.state.boats[0].right===0));
  clients.forEach(c=>c.states.clear());clients[0].ws.send(JSON.stringify({type:'start',auto:true}));
- await wait(()=>clients.every(c=>c.state?.boats[0].finished),90000);
+ await wait(()=>clients.every(c=>c.state?.boats[0].finished),420000);
  let matched=0;for(const [tick,state]of clients[0].states)if(clients[1].states.has(tick)){assert.deepEqual(clients[1].states.get(tick),state);matched++;}
  assert.ok(matched>300);assert.equal(clients[0].state.boats[0].quizIndex,5);
  const report={endpoint,matched,names:clients[0].state.roster,finish:clients[0].state.time,attempts:clients[0].state.boats[0].attempts};
