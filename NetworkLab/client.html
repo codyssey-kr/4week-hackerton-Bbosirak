@@ -20,12 +20,11 @@ header{padding-right:48px!important}#settings-open{position:fixed;right:8px;top:
 <style>
 #nameplates .nameplate{white-space:nowrap;width:max-content}
 #song-ui{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:6;background:#fff9de;color:#28154b;border:3px solid #fff;border-radius:19px;box-shadow:0 5px #492965;padding:9px 16px;text-align:center;font:18px Jua,sans-serif;max-width:94vw;width:max-content}
-#song-ui.playing{pointer-events:none;top:auto;bottom:18%;background:#ffdf5c}
 #song-ui b{display:block;color:#7425ae}
 #song-ui button{background:#fff;color:#47205e;border:2px solid #744091;padding:7px 15px;border-radius:14px;margin:5px;font:17px Jua,sans-serif}
 #song-ui button[aria-pressed=true]{background:#782acc;color:white}
 #song-ui small{display:block;font-size:14px}
-@media(max-width:700px),(max-height:570px){#song-ui{font-size:15px;padding:5px 9px;top:28%}#song-ui.playing{bottom:24%}#song-ui small{font-size:12px}}
+@media(max-width:700px),(max-height:570px){#song-ui{font-size:15px;padding:5px 9px;top:28%}#song-ui small{font-size:12px}}
 </style>
 <section id="song-ui" hidden><b id="song-title"></b><div id="song-controls"><button id="easy">쉬움</button><button id="normal">보통</button></div><small id="song-guide"></small></section>
 <div class="chapterbar"><div><b id="chapter-name">항해 준비</b><p id="lesson">모두 입장하면 출항하세요.</p></div><div id="distance"></div><a id="map-link" aria-disabled="true">항해 지도</a></div>
@@ -339,7 +338,7 @@ window.addEventListener('keydown',event=>{
 },true);
 function syncChoice(){
  for(const k of ['easy','normal'])$(k).setAttribute('aria-pressed',String(k===difficulty));
- $('song-guide').textContent=difficulty==='normal'?'1초 예고 · 노래 4초 · 반대쪽 노 5배 + 급가속':'2.5초 예고 · 노래 2초 · 반대쪽 노 5배 + 급가속';
+ $('song-guide').textContent=difficulty==='normal'?'1초 예고 · 노래 4초':'2.5초 예고 · 노래 2초';
 }
 for(const k of ['easy','normal'])$(k).onclick=()=>{difficulty=k;syncChoice()};
 let splashBuffer,splashNode,splashKey='';
@@ -400,23 +399,17 @@ function sing(side,key,duration){
 function renderSong(m,boat,split){
  const ui=$('song-ui'),choose=!m.running&&!m.paused&&m.time===0&&m.chapter==='chapter1'&&!m.mapChoice;
  const list=(split?m.boats:[boat]).filter(b=>b.song&&!b.dead&&!b.finished&&m.running&&!m.mapChoice&&m.winner===-1);
- ui.hidden=!choose&&!list.length;ui.classList.toggle('playing',!choose);
+ ui.hidden=!choose;
  emerge(list[0]?.song);
  if(!list.length||localStorage.getItem('row-music-muted')==='1')sing(0,'',0);
- if(ui.hidden)return;
- $('song-controls').hidden=!choose||mySlot!==0;
  if(choose){
+   $('song-controls').hidden=mySlot!==0;
    $('song-title').textContent=mySlot===0?'세이렌 해협 · 난이도 선택':'방장이 난이도를 선택하고 있어요';
-   if(mySlot===0)syncChoice();else $('song-guide').textContent='노래가 들리면 반대쪽 노 한 번으로 급가속!';
+   if(mySlot===0)syncChoice();else $('song-guide').textContent='';
    return;
  }
  difficulty=m.difficulty;
  const active=list.find(b=>b.song.start<=m.time);
- $('song-title').textContent=list.map(b=>{
-  const s=b.song,now=m.time>=s.start;
-  return (split?(b.id?'파랑 ':'주황 '):'')+(s.side===0?'왼쪽 세이렌 · 오른쪽 노':'오른쪽 세이렌 · 왼쪽 노')+(now?' 5배':' 강화 예고')+' '+Math.max(0,(now?s.until:s.start)-m.time).toFixed(1)+'초';
- }).join('   /   ');
- $('song-guide').textContent=active?'민트 화살표 쪽을 한 번 저으면 급가속!':'노란 물결이 보라색으로 바뀌면 한 번 저어요';
  if(active&&localStorage.getItem('row-music-muted')!=='1')sing(active.song.side,active.id+'-'+active.song.id,active.song.until-m.time);
 }
 document.addEventListener('click',e=>{
@@ -478,8 +471,8 @@ window.rowState=m=>{
    if(z>=268)lesson='첫 번째 석문 · 정답 쪽으로 이동하세요. '+boat.quizIndex+'/3 통과';
  }
  if(m.chapter==='chapter1'){
-   const stage=z>85&&z<116?'암초 사이로 통과하세요':z>228&&z<260?'좁은 통로 · 배를 중앙에 맞추세요':'노래가 끝나면 양쪽 같은 박자!';
-   lesson=stage+' · 석문 '+boat.quizIndex+'/5 통과';
+   const stage=boat.song?'':z>85&&z<116?'암초 사이로 통과하세요':z>228&&z<260?'좁은 통로 · 배를 중앙에 맞추세요':'';
+   lesson=(stage?stage+' · ':'')+'석문 '+boat.quizIndex+'/5 통과';
  }
  if(q&&z>=q.activate&&m.running)lesson='석문 '+boat.quizIndex+'/'+m.course.quizzes.length+' 통과';
  renderSong(m,boat,split);

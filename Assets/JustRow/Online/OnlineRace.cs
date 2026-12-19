@@ -432,6 +432,10 @@ public sealed class OnlineRace : MonoBehaviour {
         readonly Transform group;
         readonly LineRenderer[] waves=new LineRenderer[3],arrows=new LineRenderer[3];
         readonly Material warning,active,mint;
+        readonly Renderer[] halos=new Renderer[3];
+        readonly LineRenderer[] spray=new LineRenderer[8];
+        readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
+        static readonly int TintId=Shader.PropertyToID("_TintColor");
         static LineRenderer Ribbon(Transform parent,int count,bool loop){
             var line=new GameObject(loop?"Song ripple":"Surge arrow").AddComponent<LineRenderer>();
             line.transform.SetParent(parent,false);
@@ -445,11 +449,19 @@ public sealed class OnlineRace : MonoBehaviour {
             line.numCornerVertices=2;
             return line;
         }
-        public SongField(Transform parent,Material gold,Material violet,Material green){
+        public SongField(Transform parent,Material gold,Material violet,Material green,Material glow,Material foam,Mesh surface){
             warning=gold;active=violet;mint=green;
             group=new GameObject("Siren influence").transform;
             group.SetParent(parent,false);
             for(int i=0;i<3;i++){
+                var quad=new GameObject("Song shockwave");
+                quad.transform.SetParent(group,false);
+                quad.transform.localRotation=Quaternion.Euler(90,0,0);
+                quad.AddComponent<MeshFilter>().sharedMesh=surface;
+                var halo=halos[i]=quad.AddComponent<MeshRenderer>();
+                halo.sharedMaterial=glow;
+                halo.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                halo.receiveShadows=false;
                 var wave=waves[i]=Ribbon(group,48,true);
                 for(int k=0;k<48;k++){
                     float angle=k*Mathf.PI/24;
@@ -459,6 +471,14 @@ public sealed class OnlineRace : MonoBehaviour {
                 arrow.SetPosition(0,new Vector3(-.54f,0,0));
                 arrow.SetPosition(1,new Vector3(0,.52f,0));
                 arrow.SetPosition(2,new Vector3(.54f,0,0));
+            }
+            for(int i=0;i<spray.Length;i++){
+                var jet=spray[i]=Ribbon(group,2,false);
+                jet.alignment=LineAlignment.View;
+                jet.sharedMaterial=foam;
+                jet.startWidth=.025f;
+                jet.endWidth=.11f;
+                jet.numCapVertices=2;
             }
             group.gameObject.SetActive(false);
         }
@@ -475,19 +495,44 @@ public sealed class OnlineRace : MonoBehaviour {
             var center=hull.position;
             float side=Mathf.Sign(source.x);
             for(int i=0;i<3;i++){
-                float phase=Mathf.Repeat(t*(live?1.1f:.55f)+i/3f,1);
+                float phase=Mathf.Repeat(t*(live?1.2f:.55f)+(i==2?.75f:i*.25f),1);
+                float pulse=Mathf.Sin(phase*Mathf.PI);
+                float travel=live?phase*(1.65f-.65f*phase):phase;
                 var wave=waves[i];
                 wave.sharedMaterial=live?active:warning;
-                wave.widthMultiplier=(live?.19f:.12f)*Mathf.Sin(phase*Mathf.PI);
+                wave.widthMultiplier=(live?.105f+.07f*flash:.1f)*pulse;
                 // One ring travels out from the rock. The others mark the afflicted hull.
                 wave.transform.position=(i==0?source:center)+Vector3.up*(-.065f+i*.006f);
-                float radius=i==0?1+phase*9:1.55f+phase*3.6f;
+                float radius=i==0?1+travel*9:1.55f+travel*3.6f;
                 wave.transform.localScale=new Vector3(radius,radius,1);
+                var halo=halos[i];
+                halo.enabled=live;
+                if(live){
+                    halo.transform.position=wave.transform.position-Vector3.up*.018f;
+                    halo.transform.localScale=Vector3.one*(radius*2.56f);
+                    tint.SetColor(TintId,new Color(1,.07f,.28f,(.48f+.25f*flash)*pulse));
+                    halo.SetPropertyBlock(tint);
+                }
                 var arrow=arrows[i];
                 arrow.sharedMaterial=live?mint:warning;
                 arrow.widthMultiplier=.13f+.08f*flash;
                 arrow.transform.position=new Vector3(center.x-side*2.25f,-.025f,
                     center.z+1.85f+i*.83f+.28f*Mathf.Sin(t*7-i)+flash*1.2f);
+            }
+            // Surge decays with the stroke. Spread the spray outward and trail behind the hull.
+            for(int i=0;i<spray.Length;i++){
+                var jet=spray[i];
+                jet.enabled=live && flash>.06f;
+                if(!jet.enabled)continue;
+                float u=1-flash;
+                float sign=i%2==0?1:-1;
+                float lane=i/2;
+                var tip=center+new Vector3(sign*(1.25f+u*(1.3f+.26f*lane)),
+                    .04f+4*u*(1-u)*(.46f+.18f*(lane%2)),1.1f-lane*.65f-u*2.4f);
+                jet.widthMultiplier=flash;
+                jet.transform.position=tip;
+                jet.SetPosition(0,new Vector3(-sign*.32f,.42f*(2*u-1),.55f)*flash);
+                jet.SetPosition(1,Vector3.zero);
             }
         }
     }
@@ -495,8 +540,19 @@ public sealed class OnlineRace : MonoBehaviour {
         var m=new Material(Shader.Find("Unlit/Color"));m.color=color;materials.Add(m);return m;
     }
     void Sirens(SongPoint[] songs){
-        var gold=Flat(new Color(1,.8f,.16f));var violet=Flat(new Color(.89f,.36f,1));var mint=Flat(new Color(.38f,1,.77f));
-        for(int i=0;i<boatCount;i++)songFields[i]=new SongField(courseRoot,gold,violet,mint);
+        var gold=Flat(new Color(1,.8f,.16f));var violet=Flat(new Color(.93f,.12f,.51f));var mint=Flat(new Color(.38f,1,.77f));
+        var glow=new Material(Shader.Find("Legacy Shaders/Particles/Additive"));
+        glow.mainTexture=Resources.Load<Texture2D>("Wreck/Circle17");
+        materials.Add(glow);
+        // Share a render-only plane. PrimitiveType.Quad tries to instantiate a stripped WebGL MeshCollider.
+        var surface=new Mesh {name="Siren ripple plane"};
+        surface.vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0),new Vector3(.5f,-.5f,0)};
+        surface.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};
+        surface.colors32=new Color32[]{Color.white,Color.white,Color.white,Color.white};
+        surface.triangles=new[]{0,1,2,0,2,3};
+        rockMeshes.Add(surface);
+        var foam=Flat(new Color(1,.86f,.94f));
+        for(int i=0;i<boatCount;i++)songFields[i]=new SongField(courseRoot,gold,violet,mint,glow,foam,surface);
         var bytes=Resources.Load<TextAsset>("Siren/Mermaid").bytes;
         int[] triangles;Vector2[] uv;
         using(var data=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes))){
