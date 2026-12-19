@@ -15,7 +15,8 @@ public sealed class OnlineRace : MonoBehaviour {
     readonly List<Transform> notes=new List<Transform>();
     [Serializable] public class Packet { public string type,message,mode,chapter; public CourseState course; public int slot,boat,side,capacity,members,tick,collisions,winner,seq; public float time,ms; public bool running,auto; public BoatState[] boats; public ObstacleState[] obstacles; }
     [Serializable] public class NamePoint {public int slot,camera;public float x,y;public bool visible;}
-    [Serializable] public class NameFrame {public int wrecksDone;public NamePoint[] points;}
+    [Serializable] public class GateAnchor { public int quiz; public float left,right,y; }
+    [Serializable] public class NameFrame {public int wrecksDone;public NamePoint[] points;public GateAnchor[] gates;}
     readonly NameFrame nameFrame=new NameFrame();
     [DllImport("__Internal")] static extern void RowNamePositions(string json);
     readonly List<Transform> flowMarks=new List<Transform>();
@@ -81,6 +82,7 @@ public sealed class OnlineRace : MonoBehaviour {
         if(coop)seatCount=RowNetPlayers();
 #endif
         longBoat=coop&&seatCount==4;
+        nameFrame.gates=local&&!coop?new[]{new GateAnchor(),new GateAnchor()}:new[]{new GateAnchor()};
         nameFrame.points=new NamePoint[boatCount*seatCount*(local&&!coop?2:1)];
         for(int k=0;k<nameFrame.points.Length;k++)nameFrame.points[k]=new NamePoint();
         Application.runInBackground=true;Application.targetFrameRate=60;QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=0;QualitySettings.anisotropicFiltering=AnisotropicFiltering.Disable;
@@ -120,7 +122,7 @@ public sealed class OnlineRace : MonoBehaviour {
             wrecks[i]=new BoatWreck(boats[i]);
             boats[i].localScale=Vector3.one*1.12f;boats[i].position=new Vector3(coop?0:i==0?-1.65f:1.65f,0,0);
         }
-        view=new GameObject("Online follow camera").AddComponent<Camera>();view.fieldOfView=local&&!coop?56f:49f;view.farClipPlane=80;var cullDistances=new float[32];cullDistances[18]=45;cullDistances[19]=65;view.layerCullDistances=cullDistances;view.layerCullSpherical=true;view.backgroundColor=new Color(.68f,.84f,.91f);view.clearFlags=CameraClearFlags.SolidColor;
+        view=new GameObject("Online follow camera").AddComponent<Camera>();view.fieldOfView=local&&!coop?60f:58f;view.farClipPlane=80;var cullDistances=new float[32];cullDistances[18]=45;cullDistances[19]=65;view.layerCullDistances=cullDistances;view.layerCullSpherical=true;view.backgroundColor=new Color(.68f,.84f,.91f);view.clearFlags=CameraClearFlags.SolidColor;
         view.transform.position=new Vector3(0,5,-8);
         if(local&&!coop){view.rect=new Rect(0,0,.5f,1);secondView=new GameObject("Local blue camera").AddComponent<Camera>();secondView.CopyFrom(view);secondView.rect=new Rect(.5f,0,.5f,1);}
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -325,6 +327,17 @@ public sealed class OnlineRace : MonoBehaviour {
         int index=0;
         for(int c=0;c<(secondView?2:1);c++){
             Camera cam=c==0?view:secondView;
+            // Normalized coordinates within this player's camera, before the split viewport offset.
+            var gate=nameFrame.gates[c];
+            gate.quiz=-1;
+            int qi=state.boats[secondView?c:ownBoat].quizIndex;
+            if(qi>=0 && qi*2+1<doorBases.Count){
+                var left=cam.WorldToViewportPoint(doorBases[qi*2]+Vector3.up*3f);
+                var right=cam.WorldToViewportPoint(doorBases[qi*2+1]+Vector3.up*3f);
+                if(left.z>0 && right.z>0){
+                    gate.quiz=qi;gate.left=left.x;gate.right=right.x;gate.y=1-left.y;
+                }
+            }
             for(int boat=0;boat<boatCount;boat++)for(int seat=0;seat<seatCount;seat++){
                 var pos=cam.WorldToViewportPoint(rowers[boat,seat].NameAnchor);var item=nameFrame.points[index++];
                 item.slot=coop?seat:boat*2+seat;item.camera=c;
@@ -610,8 +623,10 @@ public sealed class OnlineRace : MonoBehaviour {
                 for(int lane=0;lane<2;lane++){
                     float x=lane==0?-4.5f:4.5f;
                     var door=Prop("Fence","Quiz door "+q.id+" "+lane,new Vector3(x,2.2f,q.z),new Vector3(6.4f,4.4f,.35f),courseRoot,lane==0?purple:pink);doors.Add(door);doorBases.Add(door.localPosition);
-                    var sign=new GameObject("Answer sign");sign.transform.SetParent(courseRoot,false);sign.transform.localPosition=new Vector3(x,5.3f,q.z-.9f);sign.transform.localRotation=Quaternion.identity;
-                    var label=sign.AddComponent<TextMesh>();label.text=(lane+1)+"  "+q.options[lane];label.fontSize=64;label.characterSize=.12f;label.anchor=TextAnchor.MiddleCenter;label.color=new Color(.27f,.19f,.38f);
+#if !UNITY_WEBGL || UNITY_EDITOR
+                    var sign=new GameObject("Answer sign");sign.transform.SetParent(courseRoot,false);sign.transform.localPosition=new Vector3(x,4.95f,q.z-.9f);sign.transform.localRotation=Quaternion.identity;
+                    var label=sign.AddComponent<TextMesh>();label.text=(lane+1)+"  "+q.options[lane];label.fontSize=64;label.characterSize=.12f;label.anchor=TextAnchor.MiddleCenter;label.color=Color.white;
+#endif
                 }
             }
 

@@ -32,10 +32,17 @@ header{padding-right:48px!important}#settings-open{position:fixed;right:8px;top:
 <div id="result" hidden><section class="resultcard"><small id="result-kind">항해 기록</small><h2 id="result-title">완주!</h2><p id="result-text"></p><button id="next" hidden>챕터 1로 함께 이동</button><button id="resume" hidden>체크포인트 재시작</button><p id="party-wait" hidden>방장이 다음 항해를 선택하면 함께 이동해요.</p><div id="feedback"></div><div id="review"></div><button id="retry">다시 도전</button><a id="result-map" aria-disabled="true">항해 지도</a></section></div>
 <style>
 body{background:#e7f8fc;color:#443060;font-family:ui-rounded,"Malgun Gothic",system-ui,sans-serif}header{background:#fff9e7;color:#654785}.chapterbar{background:#fff1b5;border-top:2px solid #f2c51d;border-bottom:3px solid #efc650}.chapterbar b{color:#8232cb}.chapterbar p{color:#765a43;font-weight:700}.chapterbar a{background:#8232cb;color:white;text-decoration:none;padding:8px 12px;border-radius:13px;font-weight:700}footer{background:#fff9e7}button{background:#f4850b;color:white;font-weight:800;border:2px solid white;border-radius:10px;box-shadow:0 2px 0 #c3731f}button:disabled{opacity:.45;cursor:default}#auto{background:#8232cb;box-shadow:0 2px 0 #5d2394}#result{background:#59308266}.resultcard{background:#fffdf1;color:#443060;border:5px solid white;border-radius:32px;box-shadow:0 10px 0 #8232cb55;text-align:center}.resultcard::before{content:"★ ★ ★";font-size:42px;letter-spacing:7px;color:#f2c51d;text-shadow:0 3px #f4850b}.resultcard h2{color:#8232cb;font-size:30px;letter-spacing:-1px}.resultcard p{color:#6d587b}.resultcard small{display:block;font-weight:800;color:#ed4081}.resultcard button{background:#22bb6e;border-radius:16px;box-shadow:0 4px 0 #179151}.resultcard a{background:#8232cb;color:white;border:2px solid white;border-radius:16px;box-shadow:0 4px 0 #5b2296}#retry{background:#f4850b;box-shadow:0 4px 0 #c3731f}
-</style><style>h1,h2,.island strong,.map::before,.resultcard button,.resultcard a,.actions a,.actions button,.chapterbar b{font-family:Jua,"Malgun Gothic",sans-serif;font-weight:400}h1{letter-spacing:-2px}.island strong{font-size:24px}.actions a,.actions button{font-size:18px}</style><style>#quiz-panel,#quiz-panel-blue{position:fixed;top:100px;left:50%;transform:translateX(-50%);width:min(580px,60%);background:#fff9e7ed;border:3px solid white;border-radius:16px;padding:10px;text-align:center;pointer-events:none}#question{font-weight:bold;margin:5px}#options,#options-blue{display:flex;gap:8px;justify-content:center}#options span,#options-blue span{padding:7px 15px;border-radius:8px;color:white;background:#8232cb}#options span+span,#options-blue span+span{background:#ed4081}#quiz-hint{font-size:12px;margin-top:5px}#review{text-align:left;font-size:13px;max-height:230px;overflow:auto}.resultcard{max-width:580px;max-height:90vh;overflow:auto}#name-entry{position:fixed;inset:0;background:#fff9e7;z-index:10;display:grid;place-items:center}#name-entry form{display:grid;gap:20px;padding:35px;background:white;border-radius:25px}#name-entry input{font:inherit;padding:12px}#local-controls{display:flex;gap:5px}@media(max-width:700px){#quiz-panel,#quiz-panel-blue{top:180px;width:94%;font-size:12px}.chapterbar p{font-size:11px}}</style><style>#nameplates{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}.nameplate{position:absolute;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fffdf0ed;color:#443060;border:2px solid white;border-radius:12px;padding:3px 7px;font:13px Jua,"Malgun Gothic",sans-serif;box-shadow:0 2px 3px #0002;transform:translate(-95%,-100%)}.nameplate.right{transform:translate(-5%,-100%)}.nameplate.mine{border-color:#8232cb}.nameplate.blue{background:#d8f0ff}.nameplate.orange{background:#ffdfb7}</style>
+</style><style>h1,h2,.island strong,.map::before,.resultcard button,.resultcard a,.actions a,.actions button,.chapterbar b{font-family:Jua,"Malgun Gothic",sans-serif;font-weight:400}h1{letter-spacing:-2px}.island strong{font-size:24px}.actions a,.actions button{font-size:18px}</style><style>
+.quiz-view{position:fixed;pointer-events:none;z-index:3;overflow:hidden;container-type:size;text-align:center;color:white;font-family:Jua,"Malgun Gothic",sans-serif}
+.quiz-view p,.gate-choice{margin:0;position:absolute;transform:translate(-50%,-50%);line-height:1.24;paint-order:stroke fill;-webkit-text-stroke:.16em #251e43;text-shadow:0 .11em 0 #251e43,0 .16em .23em #0b203dcc}
+.quiz-view p{left:50%;top:48%;width:94%;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;font-size:clamp(15px,min(5.6cqw,6.7cqh),35px)}
+.gate-choice{white-space:nowrap;font-size:clamp(13px,min(6.8cqw,6.3cqh),32px);color:#fff;--edge:#4a176f;-webkit-text-stroke:.18em var(--edge);text-shadow:0 .1em 0 var(--edge),0 .16em .22em #171530bd}
+.gate-choice+span{--edge:#971649}
+.gate-choice::after{content:"";display:block;position:absolute;left:50%;top:100%;transform:translateX(-50%);border:.23em solid transparent;border-top:.24em solid white;filter:drop-shadow(0 2px 1px var(--edge))}
+#review{text-align:left;font-size:13px;max-height:230px;overflow:auto}.resultcard{max-width:580px;max-height:90vh;overflow:auto}#name-entry{position:fixed;inset:0;background:#fff9e7;z-index:10;display:grid;place-items:center}#name-entry form{display:grid;gap:20px;padding:35px;background:white;border-radius:25px}#name-entry input{font:inherit;padding:12px}#local-controls{display:flex;gap:5px}@media(max-width:700px){.chapterbar p{font-size:11px}}</style><style>#nameplates{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}.nameplate{position:absolute;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fffdf0ed;color:#443060;border:2px solid white;border-radius:12px;padding:3px 7px;font:13px Jua,"Malgun Gothic",sans-serif;box-shadow:0 2px 3px #0002;transform:translate(-95%,-100%)}.nameplate.right{transform:translate(-5%,-100%)}.nameplate.mine{border-color:#8232cb}.nameplate.blue{background:#d8f0ff}.nameplate.orange{background:#ffdfb7}</style>
 <div id="name-entry" hidden><form id="name-form"><h2>닉네임</h2><input id="nickname" maxlength="12" required placeholder="최대 12자" aria-label="닉네임"><button>입장</button></form></div>
-<div id="nameplates" aria-label="캐릭터 닉네임"></div><section id="quiz-panel" hidden><small id="quiz-count"></small><p id="question"></p><div id="options"></div><div id="quiz-hint"></div></section>
-<section id="quiz-panel-blue" hidden><small id="quiz-count-blue"></small><p id="question-blue"></p><div id="options-blue"></div><div id="quiz-hint-blue"></div></section><canvas id="unity-canvas" tabindex="0"></canvas>
+<div id="nameplates" aria-label="캐릭터 닉네임"></div><section class="quiz-view" id="quiz-panel" hidden aria-label="석문 퀴즈"><p id="question" aria-live="polite"></p><div id="options"></div></section>
+<section class="quiz-view" id="quiz-panel-blue" hidden aria-label="파랑 팀 석문 퀴즈"><p id="question-blue" aria-live="polite"></p><div id="options-blue"></div></section><canvas id="unity-canvas" tabindex="0"></canvas>
 <style>
 .touch{--bottom:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px)}
 .touch body{height:100dvh;display:flex;flex-direction:column;padding:var(--top) env(safe-area-inset-right,0px) var(--bottom) env(safe-area-inset-left,0px);background:#e7f8fc}
@@ -56,17 +63,11 @@ body{background:#e7f8fc;color:#443060;font-family:ui-rounded,"Malgun Gothic",sys
 
 .touch footer button:active,.touch footer button.pressed{transform:translateY(3px);filter:brightness(1.22)}
 .touch .nameplate{font-size:11px;max-width:22vw;padding:2px 4px}
-.touch #quiz-panel,.touch #quiz-panel-blue{top:calc(var(--top) + 100px)!important;width:96%;font-size:13px;padding:5px;z-index:2}
-.touch #question,.touch #question-blue{margin:2px;font-weight:700}
-.touch #options span,.touch #options-blue span{padding:4px 8px}
-.touch #quiz-hint,.touch #quiz-hint-blue{display:none}
 .touch .resultcard{max-height:90dvh;padding:14px}
 .touch #nickname,.touch #invite-link{font-size:16px;min-width:0}
 .touch #name-form{max-width:94vw}
 @media(orientation:portrait){
  .touch.split #unity-canvas{max-height:67vw}
- .touch.split #quiz-panel,.touch.split #quiz-panel-blue{font-size:11px}
- .touch.split #options,.touch.split #options-blue{flex-wrap:wrap;gap:2px}
 }
 @media(orientation:landscape) and (max-height:600px){
  .touch header{height:38px;padding:4px 6px;max-width:39%;font-size:10px;overflow:hidden}
@@ -77,8 +78,6 @@ body{background:#e7f8fc;color:#443060;font-family:ui-rounded,"Malgun Gothic",sys
  .touch footer button{font-size:15px;min-height:44px;padding:5px}
  .touch #local-controls,.touch #row{flex:1}
  .touch #local-controls button,.touch #row{min-height:48px;font-size:16px;border-radius:13px}
- .touch #quiz-panel,.touch #quiz-panel-blue{top:calc(var(--top) + 38px)!important;max-width:62%;font-size:11px;padding:2px}
- .touch #quiz-count,.touch #quiz-count-blue{display:none}
  .touch .nameplate{font-size:10px;padding:1px 3px;max-width:14vw}
 }
 </style><style>
@@ -101,7 +100,6 @@ body{background:#e7f8fc;color:#443060;font-family:ui-rounded,"Malgun Gothic",sys
 .touch #distance{font-size:12px}
 .touch #distance progress{min-width:42px}
 .touch #local-controls button{min-width:0}
-.touch #quiz-panel,.touch #quiz-panel-blue{z-index:2}
 .touch #nameplates{z-index:1}
 .touch.split #local-controls button[data-seat]{font-size:15px}
 @media(max-width:520px){.touch .chapterbar b{font-size:13px}.touch .chapterbar a{font-size:11px;padding:8px}.touch #local-controls button[data-seat]::before{display:none}}
@@ -127,7 +125,6 @@ body{background:#e7f8fc;color:#443060;font-family:ui-rounded,"Malgun Gothic",sys
  .touch #beats .lit::before{background:#169761;box-shadow:0 0 0 5px #17b26936}
  .touch footer{border-radius:22px 22px 0 0}
  .touch .chapterbar{margin-bottom:4px}
- .touch #quiz-panel,.touch #quiz-panel-blue{font-size:12px}
 }
 @media(max-height:700px){.touch #beats{display:none}}
 </style>
@@ -179,7 +176,7 @@ $('invite-link').onclick=()=> $('invite-link').select();
 $('invite-copy').onclick=async()=>{refreshInvite();try{await navigator.clipboard.writeText($('invite-link').value);$('invite-feedback').textContent='복사했어요! 친구에게 링크를 보내주세요.';}catch{$('invite-link').focus();$('invite-link').select();$('invite-feedback').textContent='자동 복사가 안 됐어요. 선택된 링크를 Ctrl+C로 복사해 주세요.';}};
 window.rowNickname=sessionStorage.getItem('row-nickname')||'';
 if(!local){$('name-entry').hidden=false;$('nickname').value=window.rowNickname;await new Promise(resolve=>{$('name-form').onsubmit=e=>{e.preventDefault();const name=$('nickname').value.trim();if(!name){$('nickname').value='';$('nickname').reportValidity();return;}window.rowNickname=name;sessionStorage.setItem('row-nickname',name);$('name-entry').hidden=true;resolve();};});}
-const split=local&&invite.searchParams.get('mode')==='pvp';if(split){document.documentElement.classList.add('split');$('quiz-panel').style.cssText='left:25%;width:46%;top:230px';$('quiz-panel-blue').style.cssText='left:75%;width:46%;top:230px';}
+const split=local&&invite.searchParams.get('mode')==='pvp';if(split)document.documentElement.classList.add('split');
 const canvas=$('unity-canvas');let mySlot=-1,lastChapter='',saved='',rosterKey='',reviewKey='';
 // Keep recovery outside Unity: the render loop can stop after GPU loss.
 let sailed=false, failed=false;
@@ -270,10 +267,41 @@ partyMap.oncancel=e=>{e.preventDefault();window.partyCommand('closeMap')};
 const names={demo:'데모 · 다섯 장애물',tutorial:'튜토리얼',chapter1:'챕터 1 · 세이렌 해협'},nexts={tutorial:'chapter1'};
 let nameRoster=new Map(),nameNodes=new Map(),nameMode='coop';
 let wrecksDone=0,deadBoats=0;
+const quizViews=(split?['','-blue']:['']).map(suffix=>({
+ panel:$('quiz-panel'+suffix),question:$('question'+suffix),options:$('options'+suffix),index:-1
+}));
+function placeQuiz(view,i,rect,anchor){
+ const {panel,question,options,index}=view;
+ if(panel.hidden)return;
+ const w=rect.width/quizViews.length,h=rect.height;
+ if(!w||!h)return;
+ const layout=[rect.left+i*w,rect.top,w,h].join(',');
+ if(view.layout!==layout){
+  view.layout=layout;
+  Object.assign(panel.style,{left:(rect.left+i*w)+'px',top:rect.top+'px',width:w+'px',height:h+'px'});
+ }
+ const [left,right]=options.children;
+ const gate=anchor?.quiz===index?anchor:{left:.28,right:.72,y:.12};
+ // Keep both labels readable even when the boat is beside a pillar.
+ const pad=6,l=left.offsetWidth/2+pad,r=right.offsetWidth/2+pad,gap=l+r+4;
+ const spread=Math.max(0,gap-(gate.right-gate.left)*w)/2;
+ const x1=Math.max(l,Math.min(w-r-gap,gate.left*w-spread));
+ const x2=Math.min(w-r,Math.max(x1+gap,gate.right*w+spread));
+ const height=left.offsetHeight;
+ const y=Math.max(height/2+5,Math.min(h*.26,gate.y*h));
+ left.style.left=x1+'px';right.style.left=x2+'px';
+ left.style.top=right.style.top=y+'px';
+ question.style.top=Math.max(h*.48,y+height*.85+question.offsetHeight/2+5)+'px';
+}
 window.rowNamePositions=frame=>{
  wrecksDone=(frame.wrecksDone||0)&deadBoats;
  const rect=canvas.getBoundingClientRect(),placed=[];
- const quizzes=[$('quiz-panel'),$('quiz-panel-blue')].filter(panel=>!panel.hidden).map(panel=>panel.getBoundingClientRect());
+ const quizzes=[];
+ quizViews.forEach((view,i)=>{
+  if(view.panel.hidden)return;
+  placeQuiz(view,i,rect,frame.gates?.[i]);
+  quizzes.push(view.question.getBoundingClientRect());
+ });
  for(const point of frame.points){const p=nameRoster.get(point.slot);if(!p)continue;const id=point.camera+':'+point.slot;let el=nameNodes.get(id);
   if(!el){el=document.createElement('span');el.className='nameplate'+(p.side===1?' right':'')+(nameMode==='pvp'?(p.boat?' blue':' orange'):'')+(!local&&p.slot===mySlot?' mine':'');el.textContent=p.nickname+(local?' · '+(touch?'P'+(p.slot+1):['A','L','S','K'][p.slot]):p.slot===mySlot?' · 나':'');el.dataset.seat=p.slot;el.title=p.nickname;$('nameplates').append(el);nameNodes.set(id,el);}
   el.hidden=!point.visible||!$('result').hidden;if(el.hidden)continue;
@@ -453,6 +481,7 @@ window.rowState=m=>{
    const stage=z>85&&z<116?'암초 사이로 통과하세요':z>228&&z<260?'좁은 통로 · 배를 중앙에 맞추세요':'노래가 끝나면 양쪽 같은 박자!';
    lesson=stage+' · 석문 '+boat.quizIndex+'/5 통과';
  }
+ if(q&&z>=q.activate&&m.running)lesson='석문 '+boat.quizIndex+'/'+m.course.quizzes.length+' 통과';
  renderSong(m,boat,split);
  if(m.running&&boat.featureUntil>m.time)lesson=boat.hint;
  if(m.running&&Math.hypot(boat.bounceX||0,boat.bounceZ||0)>.5)lesson=boat.hint;
@@ -461,14 +490,23 @@ window.rowState=m=>{
  if(waiting&&boat.dead&&!split)lesson='우리 팀 탈락 · 상대 팀 항해 중';
  if(m.paused)lesson=m.members<m.capacity?'일시 정지 · 빈자리로 친구를 초대하세요.':mySlot===0?'모두 돌아왔어요. 이어서 출항하세요.':'방장이 이어서 출항할 때까지 기다려 주세요.';
  if(boat.arriving&&!m.paused)lesson='결승 통과 · 도착 중';else if(m.running&&!touch)lesson+=' · 이동 '+Math.max(0,z).toFixed(1)+'m / 속도 '+Math.max(0,boat.speed*Math.cos(boat.heading*Math.PI/180)+boat.current+boat.bounceZ+(boat.surge||0)).toFixed(1)+'m/s';$('lesson').textContent=lesson;
- function displayQuiz(b,suffix=''){
-  const question=m.course?.quizzes?.[b.quizIndex];$('quiz-panel'+suffix).hidden=b.dead||!question||b.z<question.activate||!m.running;
-  if(!question||$('quiz-panel'+suffix).hidden)return;$('quiz-count'+suffix).textContent=(split?(suffix?'파랑 팀 · ':'주황 팀 · '):'HTML 복습 예제 · ')+(b.quizIndex+1)+'/'+m.course.quizzes.length;$('question'+suffix).textContent=question.question;
-  const options=$('options'+suffix),optionKey=JSON.stringify(question.options);
-  if(options.dataset.choices!==optionKey){options.dataset.choices=optionKey;options.replaceChildren(...question.options.map((text,i)=>{const span=document.createElement('span');span.textContent=(i===0?'← 1. ':'2. ')+text+(i===1?' →':'');return span;}));}
-  $('quiz-hint'+suffix).textContent=b.hint||(b.current>.4?'물살이 조금 빨라집니다. 정답 문으로 이동하세요.':'정답 터널로 배를 조종하세요.');
- }
- displayQuiz(boat);if(split)displayQuiz(m.boats[1],'-blue');
+ quizViews.forEach((view,i)=>{
+  const b=i?m.boats[1]:boat,q=m.course?.quizzes?.[b.quizIndex];
+  const hidden=b.dead||!q||b.z<q.activate||b.gateOpen||!m.running;
+  if(hidden){view.panel.hidden=true;return;}
+  const key=m.chapter+':'+b.quizIndex;
+  if(view.key!==key){
+   view.key=key;view.index=b.quizIndex;
+   view.question.textContent=q.question;
+   view.options.replaceChildren(...q.options.map((text,lane)=>{
+    const span=document.createElement('span');
+    span.className='gate-choice';span.textContent=text;
+    span.setAttribute('aria-label',(lane?'오른쪽 문 ':'왼쪽 문 ')+text);
+    return span;
+   }));
+  }
+  if(view.panel.hidden){view.panel.hidden=false;placeQuiz(view,i,canvas.getBoundingClientRect());}
+ });
  const done=m.winner!==-1,dead=m.boats.every(b=>b.dead)&&!done,host=mySlot===0&&m.members===m.capacity;
  // Wait for Unity to finish the visible wreck sequence, even on slower devices.
  deadBoats=m.boats.reduce((mask,b,i)=>b.dead?mask|(1<<i):mask,0);
